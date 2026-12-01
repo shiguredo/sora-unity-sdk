@@ -4,7 +4,7 @@
 - Created: 2026-06-08
 - Model: Composer 2.5
 - Branch: feature/add-audio-opus-params-support
-- Polished: 2026-09-10
+- Polished: 2026-12-02
 
 ## 目的
 
@@ -39,7 +39,7 @@ Sora Unity SDK に `audio_opus_params` 指定を追加する。
   - `src/sora.cpp` に映像 params と同型の parse / 代入を追加
   - `SoraUnitySdkExamples/Assets/SoraUnitySdk/Sora.cs` に `AudioOpusParams` と `Connect()` マッピングを追加
   - `python3 run.py build <target>` で Generated / native ヘッダを再生成
-  - `CHANGES.md` に `[ADD]` を追記
+  - `CHANGES.md` の `## develop` に `[ADD]` を追加する（`shiguredo-changelog` に従い、担当者の `- @ユーザー名` 行を付け、`[UPDATE]` より前に置く）
 - Samples への追加は任意
 
 ## 完了条件
@@ -47,7 +47,7 @@ Sora Unity SDK に `audio_opus_params` 指定を追加する。
 - `Sora.Config.AudioOpusParams` から `src/sora.cpp` 経由で `SoraSignalingConfig::audio_opus_params` へ値が渡る
 - 未指定（空文字）時は `opus_params` 自体が送信されず、既存設定項目と同様に Sora 側デフォルトが使われる（この場合 `AudioCodecType` の指定は不要）
 - 後方互換を壊さない（新規プロパティ追加のみ）
-- `CHANGES.md` の `## develop` に `[ADD] Sora.Config.AudioOpusParams を追加する` を追記する
+- `CHANGES.md` の `## develop` の `[UPDATE]` より前に `[ADD] Sora.Config.AudioOpusParams を追加する` と担当者の `- @ユーザー名` 行を追加する（`shiguredo-changelog` の種別順に従う）
 
 ## 解決方法
 
@@ -56,4 +56,4 @@ Sora Unity SDK に `audio_opus_params` 指定を追加する。
 3. `Sora.cs` に `AudioOpusParams` と `Connect()` マッピングを追加する
 4. `src/sora.cpp` に映像 params と同型の `audio_opus_params` parse ブロックを追加する
 5. `AudioCodecType.OPUS` と検証用 JSON（例: `{"usedtx":true}`）を設定して接続し、connect メッセージの `audio` オブジェクト内 `opus_params` に反映されることを確認する（`SoraSignalingConfig::audio_opus_params` は Sora C++ SDK が `audio.opus_params` として送信する。`AudioCodecType` 未指定では Sora サーバーがエラーにするため、必ず `OPUS` を指定すること）
-6. `CHANGES.md` に `[ADD]` を追記する
+6. `CHANGES.md` の `## develop` の `[UPDATE]` より前に `[ADD] Sora.Config.AudioOpusParams を追加する` と担当者の `- @ユーザー名` 行を追加する（`shiguredo-changelog` の種別順に従う）
