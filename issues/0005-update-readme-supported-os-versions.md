@@ -2,7 +2,7 @@
 
 - Created: 2026-08-19
 - Branch: feature/update-readme-supported-os-versions
-- Polished: 2026-09-10
+- Polished: 2026-12-02
 
 ## 目的
 
