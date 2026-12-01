@@ -2,8 +2,8 @@
 
 - Priority: Critical
 - Created: 2026-08-27
-- Branch: fix/unity-renderer-sink-race
-- Polished: 2026-08-29
+- Branch: feature/fix-unity-renderer-sink-race
+- Polished: 2026-12-02
 - Milestone: 2026.2.0
 
 ## 目的
@@ -51,14 +51,26 @@ while (updating_) {
 - `weak_ptr::lock()` が成功するには Sink を `shared_ptr` で所有している必要があるため、`UnityRenderer::sinks_` の所有権を `std::unique_ptr` から `std::shared_ptr` に変更する
   - `AddTrack` / `RemoveTrack` / `ReplaceTrack` も shared_ptr ベースに追随させる
   - コンストラクタ内の `Register(this)` は `shared_from_this()` が使えないため、Sink を `shared_ptr` で生成してから `Register` する形に変更する
-- `IdPointer` の変更は `UnityRenderer::Sink` だけでなく `Sora` の `RenderCallbackStatic` からの Lookup にも同じ問題があるため、両者で一貫した設計にする (別 issue で対応する `RenderCallback` race と方針を揃える)
-  - API 形状はテンプレート化 `IdPointer<T>` または個別ラッパーをその別 issue と合わせて決め、`Sora` 側の Lookup 呼び出しの変更はその別 issue の範囲とする
-- `~Sink` の busy-wait を `std::condition_variable` ベースに置き換える対応は、別 issue で対応する Sink デストラクタの busy-wait 置き換えに委ねる (本 issue の対象外)
+- shared_ptr 化により、`~Sink` が Unity のレンダースレッド上で走る経路が新たにできる点を設計に含める
+  - `RemoveTrack` や `~UnityRenderer` が `sinks_` から Sink を外した時点で `TextureUpdateCallback` が `shared_ptr` を保持していると、そのコールバックが最後の参照となり、コールバックの終了時にレンダースレッド上で `~Sink` が走る
+  - Begin コールバックの終了時にこれが起きると `updating_` は true のままで、`~Sink` の `while (updating_)` は End イベントを待つ。しかし End イベントも同じレンダースレッドで発行されるため、レンダースレッドが `~Sink` で止まっている間は End が来ず、待ちが解消されない
+  - 現状は `sinks_` が `std::unique_ptr` で所有しているため、`~Sink` は `sinks_` を操作するスレッド (Unity スレッド。0030 実装前は OnDisconnect の IO スレッドも含む) でしか走らない。0030 はこの前提で「Unity スレッドで ~Sink のスピン待ちが発生する点は、テクスチャ更新 1 回分（数十 ms オーダー）で bounded」と評価しているが、shared_ptr 化によりこの前提が崩れる
+  - 0055 (`UnityRenderer::Sink` デストラクタの busy-wait を condition_variable に置き換える) のタイムアウト付き待機はこの停止を bounded にするだけであり、0055 には `Milestone:` が無く 0011 より後に実装されるとは限らないため、0011 単体でレンダースレッドが止まらないようにする
+  - `TextureUpdateCallback` の実行中に `~Sink` が走る場合、そのコールバックが最後の参照であり `updating_` を操作する他のコールバックは同時に走っていないため、`updating_` の待機をスキップしてよい。スレッドローカルのフラグで `TextureUpdateCallback` の中から呼ばれたことを判定するなどの方法がある
+  - 待機をスキップする場合、Begin と End の間に Sink が破棄されると End の `Lookup` が nullptr になり `temp_buf_` が解放されない。この経路での `temp_buf_` の解放方法 (Begin で得た `shared_ptr` を End まで保持し、`updating_` が false になってから手放す等) も決める
+- `IdPointer` の変更は `UnityRenderer::Sink` だけでなく `Sora` の `RenderCallbackStatic` からの Lookup にも同じ問題があるため、両者で一貫した設計にする
+  - 0011 が先に実装される場合は本 issue で API 形状を決めてよい。0014 (`Sora::RenderCallbackStatic` と `~Sora` の race による UAF を修正する) は「先に実装された側の形状に従う」と定めているため、0011 の形状に合わせる
+  - API 形状はテンプレート化 `IdPointer<T>` または個別ラッパーとする
+  - テンプレート化する場合、`src/sora.cpp` の `Register` / `Unregister` / `Lookup` 呼び出しはそのままではビルドできない。`Sora::Sora` の `Register(this)` もコンストラクタ内では `shared_from_this()` が使えないため、`sora_create` 側で `std::make_shared` した後に登録する形へ移す必要がある。このビルドを維持するための最小限の追随は本 issue に含める
+  - `Sora::RenderCallbackStatic` が `shared_ptr` を保持したまま `RenderCallback()` を呼ぶことの確認と、Sora 側の race の解消は 0014 の範囲とする
+- `~Sink` の busy-wait を `std::condition_variable` ベースに置き換える対応は、0055 の Sink デストラクタの busy-wait 置き換えに委ねる (本 issue の対象外)
 - `deleting_` / `updating_` は既に `std::atomic<bool>` であり、shared_ptr 化により UAF そのものが消えるため、atomic 化の追加対応は不要
 
 ## 完了条件
 
 - `IdPointer::Lookup` が破棄済み `Sink` を返さないことを設計レベルで保証する (shared_ptr / weak_ptr)
 - `UnityRenderer::Sink::TextureUpdateCallback` の TODO コメントが解消されている
-- Unity 上でトラック追加・削除を高頻度に繰り返すソークテストで SEGV が発生しないことを確認する
-- `CHANGES.md` の `## develop` に `[FIX] UnityRenderer::Sink::TextureUpdateCallback の race による SEGV を修正する` を追記する
+- `~Sink` が Unity のレンダースレッド上で走っても、`updating_` の待機でそのスレッドが止まったままにならない
+- `Sora` 側の `RenderCallback` によるカメラ描画と、`Sora.Dispose()` 時の破棄に回帰が無い
+- Unity 上でトラック追加・削除を高頻度に繰り返す手動のソークテストで SEGV が発生しないことを確認する
+- `CHANGES.md` の `## develop` に `[FIX] UnityRenderer::Sink::TextureUpdateCallback の race による SEGV を修正する` を、`shiguredo-changelog` の規約どおり担当者の行 (`- @ユーザー名`) 付きで追記する
