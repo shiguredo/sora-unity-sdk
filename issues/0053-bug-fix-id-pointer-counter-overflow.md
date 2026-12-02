@@ -3,7 +3,7 @@
 - Priority: Medium
 - Created: 2026-08-27
 - Branch: feature/fix-id-pointer-counter-overflow
-- Polished: 2026-09-10
+- Polished: 2026-12-03
 
 ## 目的
 
@@ -22,7 +22,7 @@
 - `Register` は次の 1 本のループで使用可能な ID を探し、登録後に `counter_++` する
   - `counter_ == 0`（無効 ID のセンチネル値）または `map_` に既に存在する ID である間、`counter_++` を繰り返す
   - `counter_` が `UINT_MAX` から 0 に戻った周回後も、0 を飛ばし、まだ `map_` に残っている生存 ID を再利用しない
-- `map_` の ID が全て埋まるにはメモリ上で 2^32 個の生存オブジェクトが必要で非現実的なため、ループが無限に続くケースは考慮しない
+- `map_` の ID が全て埋まるにはメモリ上で 2^32 - 1 個の生存オブジェクトが必要で非現実的なため、ループが無限に続くケースは考慮しない
 - 単一 `mutex_` で `Register` は既にシリアライズされているため、追加のロック機構は不要
 - `IdPointer` は 0011 と 0014 で std::shared_ptr / std::weak_ptr の弱参照ベースの API 形状へ再設計される予定であり、本 issue の変更は `IdPointer::Register` の実装内に留め、再設計後はその形状（テンプレート化 `IdPointer<T>` 等）に合わせて防御を引き継ぐ
 
@@ -31,4 +31,4 @@
 - `Register` が返す ID が 0 になることは無い
 - `counter_` が周回した場合も既存の生存 ID と衝突しない
 - 既存の `Lookup` / `Unregister` の挙動に回帰が無い
-- `CHANGES.md` の `## develop` に `[FIX] IdPointer::Register の counter_ 周回時に 0 と衝突する経路を塞ぐ` を追記する
+- `CHANGES.md` の `## develop` に `[FIX] IdPointer::Register の counter_ 周回時に 0 と衝突する経路を塞ぐ` を、`shiguredo-changelog` の規約どおり担当者の行 (`- @ユーザー名`) 付きで追記する
