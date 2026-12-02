@@ -2,8 +2,8 @@
 
 - Priority: Medium
 - Created: 2026-08-27
-- Branch: update/optimize-sample-audio-level-drawing
-- Polished: 2026-09-10
+- Branch: feature/update-optimize-sample-audio-level-drawing
+- Polished: 2026-12-03
 
 ## 目的
 
@@ -21,11 +21,12 @@
   - `RawImage` の描画に `MaterialPropertyBlock` は効かないため、fill 幅を渡す方式は採用しない
   - `Graphics.Blit` を使うには fill 幅を制御するシェーダーの追加が必要になり、サンプルとしては過剰なため採用しない
 - サンプル内でオーディオレベル描画の頻度制御（例えば 10 Hz 程度）を入れる。前回の更新時刻（例えば `Time.time`）を保持し、更新間隔未満なら `UpdateAudioLevelTextures` の処理自体をスキップする
-- 前回の更新時から `AudioTrackSink` の `level` が変化していない場合は再描画しない
-- `SoraUnitySdkExamples/README.md` で「本サンプルはあくまでデモであり、更新頻度は参照実装に応じて調整すること」を明記する
+- クライアントごとに前回描画時の `level` を保持し、前回の更新時から `AudioTrackSink` の `level` が変化していないクライアントは再描画しない
+- `SoraUnitySdkExamples/README.md` で「本サンプルはあくまでデモであり、更新頻度はアプリの用途に応じて調整すること」を明記する
 
 ## 完了条件
 
 - オーディオレベルテクスチャの更新が毎フレームから 10 Hz 程度に制限され、`Update()` の毎フレームでは全ピクセル塗り（`SetPixels32` + `Apply`）が実行されない
-- 既存のオーディオレベルインジケータの見た目に回帰が無い
+- クライアントごとに前回描画時の `level` を保持し、`level` が変化していないクライアントでは `SetPixels32` + `Apply` による再描画が実行されない
+- 10 Hz 程度の更新でもオーディオレベルインジケータの色・サイズ・塗り方向が現状と同じで、バーの塗り残しや表示の破綻が無い
 - `SoraUnitySdkExamples/README.md` に更新頻度の注意書きが追記されている
