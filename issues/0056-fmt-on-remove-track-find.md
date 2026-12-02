@@ -3,7 +3,7 @@
 - Priority: Medium
 - Created: 2026-08-27
 - Branch: fmt/on-remove-track-find
-- Polished: 2026-09-10
+- Polished: 2026-12-03
 
 ## 目的
 
