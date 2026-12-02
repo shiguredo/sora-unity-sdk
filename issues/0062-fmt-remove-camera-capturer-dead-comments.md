@@ -3,11 +3,11 @@
 - Priority: Low
 - Created: 2026-08-27
 - Branch: fmt/remove-camera-capturer-dead-comments
-- Polished: 2026-09-11
+- Polished: 2026-12-03
 
 ## 目的
 
-`src/unity_camera_capturer_vulkan.cpp` / `src/unity_camera_capturer_d3d11.cpp` / `src/unity_camera_capturer_d3d12.cpp` に残っている代替実装のコメントアウトブロックを削除し、broken windows を掃除する。
+`src/unity_camera_capturer_vulkan.cpp` / `src/unity_camera_capturer_d3d11.cpp` / `src/unity_camera_capturer_d3d12.cpp` に残っている死んだコメントアウトブロックを削除し、broken windows を掃除する。
 
 ## 現状
 
@@ -20,7 +20,7 @@
 - `image_` を `TRANSFER_DST_OPTIMAL` -> `GENERAL` に遷移するセット (`vkCmdCopyImage` の後、map 前)
 - `image.image` を `TRANSFER_SRC_OPTIMAL` -> `PRESENT_SRC_KHR` に遷移するセット (`vkCmdCopyImage` の後)
 
-さらに `VulkanImpl::Capture` 末尾には、`AccessTexture` で `image_` を `VK_IMAGE_LAYOUT_GENERAL` で取り出し `image.memory.mapped` から直接読み取る旧実装案が 43 行コメントアウトされたまま残っている。現行実装は `vkGetImageSubresourceLayout` と `vkMapMemory` による読み取りであり、この旧実装案を参照する経路は無い。`VulkanImpl::Init` には行末の代替値注記 `// VK_IMAGE_TILING_OPTIMAL;` も残っている。
+さらに `VulkanImpl::Capture` には、`//UnityVulkanImage image;` で始まる 43 行の旧実装案がコメントアウトされたまま残っている。これは `AccessTexture` で `image_` を `VK_IMAGE_LAYOUT_GENERAL` で取り出し `image.memory.mapped` から直接読み取る案であり、現行実装は `vkGetImageSubresourceLayout` と `vkMapMemory` による読み取りであるため、この旧実装案を参照する経路は無い。`VulkanImpl::Init` には行末の代替値注記 `// VK_IMAGE_TILING_OPTIMAL;` も残っている。
 
 ### src/unity_camera_capturer_d3d11.cpp
 
@@ -40,16 +40,16 @@
 
 ## 設計方針
 
-- Vulkan のレイアウト遷移バリア 4 セットは、`image_` を対象とする 2 セットを実装として復活させ `image.image` を対象とする 2 セットを明示的に削除する作業が、Vulkan の layout バリアを扱う別 issue (VUID-vkCmdCopyImage-dstImageLayout-00133 対応) の完了条件に含まれている。そのため本 issue では barrier ブロックに触れない。別 issue の完了後に barrier のコメントアウトが残っていないことを確認する
-- `VulkanImpl::Capture` 末尾の旧実装案ブロックと `VK_IMAGE_TILING_OPTIMAL` の注記は復活させる計画が無いため、本 issue で削除する
-- D3D11 / D3D12 の代替実装コメントアウトは意図的に残す理由が無いので削除する
+- Vulkan のレイアウト遷移バリア 4 セットは、`image_` を対象とする 2 セットを実装として復活させ `image.image` を対象とする 2 セットを明示的に削除する作業が、`issues/0022-bug-fix-vulkan-image-layout-barrier.md` (VUID-vkCmdCopyImage-dstImageLayout-00133 対応) の完了条件に含まれている。そのため本 issue では barrier ブロックに触れない。barrier コメントアウト 4 セットの後始末はその issue の完了条件に含まれるため、本 issue はその issue の完了を待たずに単独で完了できる
+- `VulkanImpl::Capture` にある `//UnityVulkanImage image;` で始まる 43 行の旧実装案ブロックと `VK_IMAGE_TILING_OPTIMAL` の注記は復活させる計画が無いため、本 issue で削除する
+- D3D11 / D3D12 のコメントアウトブロックは意図的に残す理由が無いので削除する
 - D3D12 の「バリアは不要」という設計判断コメントは削除しない
 - 挙動を変えない範囲でのコメント整理に留める
 
 ## 完了条件
 
-- `src/unity_camera_capturer_vulkan.cpp` の `VulkanImpl::Capture` 末尾の旧実装案ブロックと、`VulkanImpl::Init` の `VK_IMAGE_TILING_OPTIMAL` 注記が消えている
+- `src/unity_camera_capturer_vulkan.cpp` の `VulkanImpl::Capture` から `//UnityVulkanImage image;` で始まる 43 行の旧実装案ブロックが消え、`VulkanImpl::Init` から `VK_IMAGE_TILING_OPTIMAL` の注記が消えている
 - `src/unity_camera_capturer_d3d11.cpp` の `D3D11Impl::Capture` から `//RTC_LOG(...)` と `//libyuv::ARGBToI420(...)` のコメントアウトが消えている
 - `src/unity_camera_capturer_d3d12.cpp` の `D3D12Impl::Capture` から `ResourceBarrier` のコメントアウトブロック 2 箇所が消えている (「バリアは不要」の設計判断コメントは残っている)
-- Vulkan の layout バリアを扱う別 issue (VUID-vkCmdCopyImage-dstImageLayout-00133 対応) との役割分担が本 issue に明記されている (barrier コメントアウト 4 セットはその別 issue が復活または削除する)
+- Vulkan の layout バリアを扱う `issues/0022-bug-fix-vulkan-image-layout-barrier.md` との役割分担が本 issue に明記されている (barrier コメントアウト 4 セットは本 issue では変更せず、その issue が復活または削除する)
 - ビルドと基本的なキャプチャ動作が回帰していない
