@@ -3,7 +3,7 @@
 - Priority: Medium
 - Created: 2026-08-27
 - Branch: feature/fix-converter-boost-json-parse
-- Polished: 2026-09-04
+- Polished: 2026-12-02
 
 ## 目的
 
@@ -34,4 +34,4 @@
 - `src/converter.cpp` 内の `boost::json::parse` 呼び出しが全て `error_code` 引数を取るオーバーロードになっている
 - 空文字列や JSON 構文エラーを含む `codec.parameters` / `engine.parameters` を渡しても例外が送出されず、対象 params のみスキップされる
 - `sora_video_codec_capability_to_json` / `sora_video_codec_preference_to_json` と `video_codec_preference` を含む正常系接続で、既存の動作が回帰していない
-- `CHANGES.md` の `## develop` に `[FIX] src/converter.cpp の boost::json::parse を error_code 版に統一して例外送出を防ぐ` を追記する
+- `CHANGES.md` の `## develop` の `### misc` より前（`[UPDATE]` の後）に `- [FIX] src/converter.cpp の boost::json::parse を error_code 版に統一して例外送出を防ぐ` を、`shiguredo-changelog` の規約どおり担当者の行 (`- @ユーザー名`) 付きで追記する
