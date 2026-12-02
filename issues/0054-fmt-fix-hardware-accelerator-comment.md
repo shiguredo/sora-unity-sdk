@@ -3,7 +3,7 @@
 - Priority: Medium
 - Created: 2026-08-27
 - Branch: fmt/fix-hardware-accelerator-comment
-- Polished: 2026-09-10
+- Polished: 2026-12-03
 
 ## 目的
 
@@ -17,7 +17,7 @@
 
 CHANGES.md 2025.3.0 では AMD AMF ハードウェアアクセラレーターを非推奨化し、優先リストから除外したことが明記されている（「AMD AMF ハードウェアアクセラレーターを非推奨化する」「AMD AMF は現在非推奨であるため、ハードウェアエンコーダー・デコーダーの優先リストから除外する」。同エントリには「将来的にはまた利用可能にするため、コードは残してコメントアウト」ともある）。コメントだけが古い順序のまま残っており、読み手は「コメント通りの順に反映される」と誤解する。
 
-なお、0065（`Sora.cs` の AMD AMF コメントアウトブロックと VideoTrack TODO を削除する）が AMD AMF の `Merge` コメントアウトブロックの削除を担当しており、0065 は「`GetHardwareAcceleratorPreference` のコメント修正は別 issue で対応する」としている。0065 が先に実装された場合は `Sora.cs` から AMD AMF の `Merge` コメントアウトブロックは消えるが、本 issue の対象となる優先順位コメントは残る。
+なお、0065（`Sora.cs` の AMD AMF コメントアウトブロックと VideoTrack TODO を削除する）が AMD AMF の `Merge` コメントアウトブロックの削除を担当しており、0065 は優先順位コメントの書き換えを 0054 で対応するとしている。0065 が先に実装された場合は `Sora.cs` から AMD AMF の `Merge` コメントアウトブロックは消えるが、本 issue の対象となる優先順位コメントは残る。
 
 ## 設計方針
 
