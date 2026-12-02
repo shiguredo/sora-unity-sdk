@@ -3,7 +3,7 @@
 - Priority: High
 - Created: 2026-08-27
 - Branch: feature/fix-build-yaml-restore-keys
-- Polished: 2026-09-10
+- Polished: 2026-12-02
 - Milestone: 2026.2.0
 
 ## 目的
@@ -15,7 +15,7 @@
 `.github/workflows/build.yml` の cache ステップは次のように書かれている。
 
 - `key: ${{ matrix.target }}-v1-${{ hashFiles('VERSION', 'DEPS') }}`
-- `restore-keys: | ${{ matrix.name }}-v1-`
+- `restore-keys: |` のブロックの値は `${{ matrix.name }}-v1-`
 
 問題点:
 
@@ -33,5 +33,6 @@
 ## 完了条件
 
 - `restore-keys` が `${{ matrix.target }}-v1-` を参照している
+- `key` と `restore-keys` の prefix を揃えている理由がコメントで残っている
 - `VERSION` または `DEPS` が更新された実行で、前回の `<target>-v1-` キャッシュが復元される（actions/cache のログに `Cache restored from key` が出力される）
 - `CHANGES.md` の `## develop` の `### misc` に `[FIX]` を追記する
