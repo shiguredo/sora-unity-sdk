@@ -2,8 +2,8 @@
 
 - Priority: High
 - Created: 2026-08-27
-- Branch: fix/stats-callback-gchandle-leak
-- Polished: 2026-08-31
+- Branch: feature/fix-stats-callback-gchandle-leak
+- Polished: 2026-12-02
 - Milestone: 2026.2.0
 
 ## 目的
@@ -82,4 +82,6 @@ static private void StatsCallback(string json, IntPtr userdata)
 - `DeviceEnumCallback` 系 (`GetVideoCapturerDevices` / `GetAudioRecordingDevices` / `GetAudioPlayoutDevices`) がコールバック例外パスでも `handle.Free()` を実行する
 - `selfHandle` パターンのコールバックに `handle.Free()` が追加されていない (二重解放の防止)
 - 同じ userdata で `GCHandle.FromIntPtr` を 2 回呼ぶ無駄が解消されている
-- `CHANGES.md` の `## develop` に `[FIX] StatsCallback の GCHandle 例外時リークを修正する` を追記する
+- `CHANGES.md` の `## develop` に次の 2 件を追記する
+  - `[FIX] StatsCallback の GCHandle 例外時リークを修正する`
+  - `[FIX] DeviceEnumCallback の GCHandle 例外時リークを修正する`
