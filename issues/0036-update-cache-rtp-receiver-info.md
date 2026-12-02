@@ -2,8 +2,8 @@
 
 - Priority: High
 - Created: 2026-08-27
-- Branch: update/cache-rtp-receiver-info
-- Polished: 2026-09-10
+- Branch: feature/update-cache-rtp-receiver-info
+- Polished: 2026-12-02
 - Milestone: 2026.2.0
 
 ## 目的
