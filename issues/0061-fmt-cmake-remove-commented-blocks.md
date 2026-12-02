@@ -3,7 +3,7 @@
 - Priority: Low
 - Created: 2026-08-27
 - Branch: fmt/cmake-remove-commented-blocks
-- Polished: 2026-09-10
+- Polished: 2026-12-03
 
 ## 目的
 
