@@ -2,8 +2,8 @@
 
 - Priority: Medium
 - Created: 2026-08-27
-- Branch: update/cmake-minimum-required
-- Polished: 2026-09-10
+- Branch: feature/update-cmake-minimum-required
+- Polished: 2026-12-03
 
 ## 目的
 
