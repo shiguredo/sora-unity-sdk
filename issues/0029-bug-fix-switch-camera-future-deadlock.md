@@ -2,8 +2,8 @@
 
 - Priority: High
 - Created: 2026-08-27
-- Branch: fix/switch-camera-future-deadlock
-- Polished: 2026-08-31
+- Branch: feature/fix-switch-camera-future-deadlock
+- Polished: 2026-12-02
 - Milestone: 2026.2.0
 
 ## 目的
@@ -39,12 +39,18 @@ post したラムダは `&p` を参照キャプチャし、`DoSwitchCamera` 実�
 - タイムアウト時の safe return を保証する
   - post 済みラムダは `&p` 参照キャプチャのため、タイムアウトで return した後も IO スレッドがラムダを実行すると**破棄済み promise への `set_value()`** になり未定義動作を起こす。また `DoSwitchCamera` の late 実行は `renderer_` / `video_sender_` / `video_track_` を破壊する
   - promise を共有状態（`std::shared_ptr`）で保持し、タイムアウトで放棄された場合はラムダが `DoSwitchCamera` を実行しないガードを入れる。放棄後の `set_value` や late 実行による状態破壊を防ぐ
-- 現 API は `void` で失敗を戻せないため、タイムアウトや停止時は `RTC_LOG(LS_ERROR)` にログを残して return する（呼び出し元への失敗伝達は行わない）。`Sora.cs` 側の `SwitchCamera` の doc コメントに、切断後は呼び出しても失敗するだけである旨を追記する
+- 現 API は `void` で失敗を戻せないため、タイムアウトや停止時は `RTC_LOG(LS_ERROR)` にログを残して return する（呼び出し元への失敗伝達は行わない）
+- タイムアウト時と `ioc_->stopped()` 早期 return 時は `video_track_` を更新しない
+  - 現状の `video_track_ = video_track;` は `f.wait()` の後にあるため、タイムアウトで return すれば更新されない。この順序を維持する
+  - 更新すると次回の `SwitchCamera` の `DoSwitchCamera` で `ReplaceTrack` に渡す旧トラックがレンダラーに登録済みのトラックと一致しなくなり、レンダラーの sink が停止済みのトラックに残ったままになる
+- `Sora.cs` 側の `SwitchCamera` の doc コメントに、切断後は呼び出しても映像が切り替わらない旨を追記する
 
 ## 完了条件
 
 - `Sora::SwitchCamera` が `ioc_->stopped()` を早期に判定し、停止済みの場合も旧 capturer の `Stop()` を完了してから return する
 - future 待機が 5 秒のタイムアウト付きになる
 - タイムアウト後に post 済みラムダが実行されても、破棄済み promise への `set_value` や `DoSwitchCamera` の late 実行による破壊的アクセスが起きない
+- タイムアウト時と `ioc_->stopped()` 早期 return 時は `video_track_` を更新せず、次に接続が確立した状態で `SwitchCamera` を呼び出したときに正常に切り替えられる
 - Disconnect 進行中または切断後に `SwitchCamera` を呼んでも Unity メインスレッドが永久ブロックされない（最大 5 秒で復帰する）
+- `Sora.cs` の `SwitchCamera` の doc コメントに、切断後は呼び出しても映像が切り替わらない旨が追記されている
 - `CHANGES.md` の `## develop` に `[FIX]` を追記する
