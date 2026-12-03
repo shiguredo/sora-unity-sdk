@@ -3,7 +3,7 @@
 - Created: 2026-09-10
 - Completed: {YYYY-MM-DD}
 - Branch: feature/change-data-channel-signaling-nullable
-- Polished: 2026-09-11
+- Polished: 2026-12-03
 - Reporter: @miosakuma
 
 ## 目的
