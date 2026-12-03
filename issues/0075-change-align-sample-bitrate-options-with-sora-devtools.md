@@ -3,7 +3,7 @@
 - Created: 2026-09-10
 - Completed: {YYYY-MM-DD}
 - Branch: feature/change-align-sample-bitrate-options-with-sora-devtools
-- Polished: 2026-09-11
+- Polished: 2026-12-03
 
 ## 目的
 
