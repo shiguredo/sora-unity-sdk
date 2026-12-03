@@ -3,7 +3,7 @@
 - Created: 2026-09-10
 - Completed: {YYYY-MM-DD}
 - Branch: feature/add-windows-binary-signing
-- Polished: 2026-09-11
+- Polished: 2026-12-03
 
 ## 目的
 
