@@ -3,7 +3,8 @@
 - Created: 2026-12-08
 - Completed: {YYYY-MM-DD}
 - Branch: feature/update-libwebrtc-m160
-- Polished: {YYYY-MM-DD}
+- Polished: 2026-12-08
+- Deps-Open: 0093
 
 ## 目的
 
@@ -12,7 +13,7 @@ webrtc-build が 2026-12-07 に [m160.8195.0.1](https://github.com/shiguredo-web
 ## 現状
 
 - `DEPS` は `SORA_CPP_SDK_VERSION=2026.2.1`、`WEBRTC_BUILD_VERSION=m150.7871.3.1` を指しており、2026.2.1 が利用する libwebrtc は m150.7871.3.1 である
-- Sora Unity SDK は libwebrtc を直接取得せず、sora-cpp-sdk のプリビルドパッケージ経由で利用する。そのため `WEBRTC_BUILD_VERSION` は sora-cpp-sdk が利用する libwebrtc と一致させる必要がある
+- Sora Unity SDK は `run.py` の `install_webrtc` で webrtc-build のプリビルドパッケージを直接取得し、sora-cpp-sdk のプリビルドパッケージ (`libsora.a`) とは別にリンクする。`WEBRTC_BUILD_VERSION` は sora-cpp-sdk が利用する libwebrtc と一致させる必要がある
 - m160.8195.0.1 に対応する sora-cpp-sdk の変更は shiguredo/sora-cpp-sdk#413 で進行中で、2026-12-08 時点では未マージのため対応リリースは存在しない
 - Sora C++ SDK の worker thread 削除への追随は `issues/0093-update-follow-worker-thread-removal.md` で扱っており、2026-12-08 時点では未対応
 - m160 の変更点は次のとおり (webrtc-build の CHANGES.md と libwebrtc のヘッダーより)
