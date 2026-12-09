@@ -131,7 +131,7 @@ class Sora : public std::enable_shared_from_this<Sora>,
       webrtc::AudioTrackSinkInterface* sink,
       std::string audio_recording_device,
       std::string audio_playout_device,
-      webrtc::Thread* worker_thread,
+      webrtc::Thread* network_thread,
       void* jni_env,
       void* android_context);
   static bool InitADM(webrtc::scoped_refptr<webrtc::AudioDeviceModule> adm,

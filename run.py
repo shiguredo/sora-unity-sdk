@@ -23,6 +23,7 @@ from buildbase import (
     get_clang_version,
     get_sora_info,
     get_webrtc_info,
+    get_windows_clang_cmake_args,
     install_android_ndk,
     install_cmake,
     install_file,
@@ -32,6 +33,7 @@ from buildbase import (
     install_protoc_gen_jsonif,
     install_sora_and_deps,
     install_webrtc,
+    install_windows_build_tools,
     mkdir_p,
     read_version_file,
     rm_rf,
@@ -95,10 +97,14 @@ def install_deps(
 
         webrtc_info = get_webrtc_info(platform, local_webrtc_build_dir, install_dir, debug)
 
-        # Windows は MSVC を使うので不要
-        # Android は libc++ のために必要
+        # Windows は clang-cl と Ninja を利用するため、その準備をする
+        if platform == "windows_x86_64":
+            install_windows_build_tools(source_dir, install_dir, deps, "x86_64", get_build_arch())
+
+        # Windows は clang-cl と libc++、macOS / iOS / Android は libc++ のために
+        # libwebrtc と同じ LLVM が必要
         # webrtc-build をソースビルドしてる場合は既にローカルにあるので不要
-        if platform not in ("windows_x86_64", "macos_x86_64") and local_webrtc_build_dir is None:
+        if local_webrtc_build_dir is None:
             webrtc_version = read_version_file(webrtc_info.version_file)
 
             # LLVM
@@ -205,15 +211,17 @@ def install_deps(
         install_protoc_gen_jsonif(**install_jsonif_args)
 
 
-def get_build_platform():
+def get_build_arch():
     arch = platform.machine()
     if arch in ("AMD64", "x86_64"):
-        arch = "x86_64"
+        return "x86_64"
     elif arch in ("aarch64", "arm64"):
-        arch = "arm64"
-    else:
-        raise Exception(f"Arch {arch} not supported")
+        return "arm64"
+    raise Exception(f"Arch {arch} not supported")
 
+
+def get_build_platform():
+    arch = get_build_arch()
     os = platform.system()
     if os == "Windows":
         if arch == "x86_64":
@@ -362,7 +370,10 @@ def _build(args):
             f"-DPROTOC_GEN_JSONIF_DIR={cmake_path(os.path.join(install_dir, 'protoc-gen-jsonif'))}"
         )
         if platform == "windows_x86_64":
-            pass
+            # libwebrtc と同じ clang-cl と Ninja を利用する
+            cmake_args.extend(get_windows_clang_cmake_args(webrtc_info, install_dir))
+            libcxx_include_dir = cmake_path(os.path.join(webrtc_info.libcxx_dir, "include"))
+            cmake_args.append(f"-DLIBCXX_INCLUDE_DIR={libcxx_include_dir}")
         elif platform in ("macos_x86_64", "macos_arm64"):
             sysroot = cmdcap(["xcrun", "--sdk", "macosx", "--show-sdk-path"])
             arch = "x86_64" if platform == "macos_x86_64" else "arm64"
@@ -468,8 +479,9 @@ def _build(args):
         BASE_DIR, "SoraUnitySdkExamples", "Assets", "Plugins", "SoraUnitySdk"
     )
     if platform in ("windows_x86_64",):
+        # Ninja はシングルコンフィグのため、ビルドディレクトリ直下に出力される
         install_file(
-            os.path.join(unity_build_dir, configuration, "SoraUnitySdk.dll"),
+            os.path.join(unity_build_dir, "SoraUnitySdk.dll"),
             os.path.join(plugins_dir, "windows", "x86_64", "SoraUnitySdk.dll"),
         )
     if platform in ("macos_x86_64",):

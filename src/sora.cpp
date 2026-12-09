@@ -276,33 +276,34 @@ void Sora::DoConnect(const sora_conf::internal::ConnectConfig& cc,
   client_config.configure_dependencies =
       [&, this](webrtc::PeerConnectionFactoryDependencies& dependencies) {
         auto webrtc_env = webrtc::CreateEnvironment();
-        // worker 上の env
-        auto worker_env = dependencies.worker_thread->BlockingCall(
+        // network thread 上の env
+        auto network_env = dependencies.network_thread->BlockingCall(
             [] { return sora::GetJNIEnv(); });
-    // worker 上の context
+    // network thread 上の context
 #if defined(SORA_UNITY_SDK_ANDROID)
-        void* worker_context =
-            dependencies.worker_thread->BlockingCall([worker_env] {
+        void* network_context =
+            dependencies.network_thread->BlockingCall([network_env] {
               return ::sora_unity_sdk::GetAndroidApplicationContext(
-                         (JNIEnv*)worker_env)
+                         (JNIEnv*)network_env)
                   .Release();
             });
 #else
-        void* worker_context = nullptr;
+        void* network_context = nullptr;
 #endif
 
         unity_adm_ = CreateADM(
             webrtc_env, cc.no_audio_device, cc.unity_audio_input,
             cc.unity_audio_output, on_handle_audio_, sender_audio_track_sink_,
             cc.audio_recording_device, cc.audio_playout_device,
-            dependencies.worker_thread, worker_env, worker_context);
-        dependencies.worker_thread->BlockingCall(
+            dependencies.network_thread, network_env, network_context);
+        dependencies.network_thread->BlockingCall(
             [&] { dependencies.adm = unity_adm_; });
 
 #if defined(SORA_UNITY_SDK_ANDROID)
-        dependencies.worker_thread->BlockingCall([worker_env, worker_context] {
-          ((JNIEnv*)worker_env)->DeleteLocalRef((jobject)worker_context);
-        });
+        dependencies.network_thread->BlockingCall(
+            [network_env, network_context] {
+              ((JNIEnv*)network_env)->DeleteLocalRef((jobject)network_context);
+            });
 #endif
       };
 
@@ -770,7 +771,7 @@ bool Sora::SetADMVolume(webrtc::scoped_refptr<webrtc::AudioDeviceModule> adm,
   return true;
 }
 bool Sora::SetSpeakerVolume(double volume) {
-  return sora_context_->worker_thread()->BlockingCall([this, volume] {
+  return sora_context_->network_thread()->BlockingCall([this, volume] {
     if (!unity_adm_) {
       return false;
     }
@@ -778,7 +779,7 @@ bool Sora::SetSpeakerVolume(double volume) {
   });
 }
 bool Sora::SetMicrophoneVolume(double volume) {
-  return sora_context_->worker_thread()->BlockingCall([this, volume] {
+  return sora_context_->network_thread()->BlockingCall([this, volume] {
     if (!unity_adm_) {
       return false;
     }
@@ -795,13 +796,13 @@ webrtc::scoped_refptr<UnityAudioDevice> Sora::CreateADM(
     webrtc::AudioTrackSinkInterface* sink,
     std::string audio_recording_device,
     std::string audio_playout_device,
-    webrtc::Thread* worker_thread,
+    webrtc::Thread* network_thread,
     void* jni_env,
     void* android_context) {
   webrtc::scoped_refptr<webrtc::AudioDeviceModule> adm;
 
   if (dummy_audio) {
-    adm = worker_thread->BlockingCall([&] {
+    adm = network_thread->BlockingCall([&] {
       return webrtc::CreateAudioDeviceModule(
           env, webrtc::AudioDeviceModule::kDummyAudio);
     });
@@ -811,11 +812,11 @@ webrtc::scoped_refptr<UnityAudioDevice> Sora::CreateADM(
     config.env = env;
     config.jni_env = jni_env;
     config.application_context = android_context;
-    adm = worker_thread->BlockingCall(
+    adm = network_thread->BlockingCall(
         [&] { return sora::CreateAudioDeviceModule(config); });
   }
 
-  return worker_thread->BlockingCall([&] {
+  return network_thread->BlockingCall([&] {
     return UnityAudioDevice::Create(env, adm, !unity_audio_input,
                                     !unity_audio_output, on_handle_audio, sink);
   });

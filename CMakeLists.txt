@@ -121,9 +121,14 @@ target_link_libraries(SoraUnitySdk PRIVATE Sora::sora)
 
 if (SORA_UNITY_SDK_PACKAGE STREQUAL "windows_x86_64")
   # 文字コードを utf-8 として扱うのと、シンボルテーブル数を増やす
+  # clang-cl は /EHsc を指定しないと C++ の例外処理が無効になるため、C++ の例外処理を有効にする
+  # clang-cl は MSVC 互換ドライバなので、clang ドライバ向けのオプションは /clang: を付けて渡す
+  # 標準ライブラリは libwebrtc と同じ libc++ を利用する
   target_compile_options(SoraUnitySdk
     PRIVATE
-      "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/bigobj>"
+      "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/bigobj;/EHsc>"
+      "$<$<COMPILE_LANGUAGE:CXX>:/clang:-nostdinc++>"
+      "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<BOOL:${LIBCXX_INCLUDE_DIR}>>:/I${LIBCXX_INCLUDE_DIR}>"
   )
   set_target_properties(SoraUnitySdk
     PROPERTIES
