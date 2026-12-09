@@ -11,13 +11,27 @@
 
 ## develop
 
-- [UPDATE] Sora C++ SDK を `2026.2.1` に上げる
-  - libwebrtc を `m150.7871.3.1` に上げる
+- [CHANGE] Windows のビルドを MSVC から libwebrtc と同じ clang-cl + libc++ に変更する
+  - コンパイラに libwebrtc と同じ Clang 24 の clang-cl、標準ライブラリに libc++ を使う
+  - CRT は変更前から静的 CRT で、今回も維持する
+  - ジェネレーターに Ninja を使う
+  - 既存の `_build/windows_x86_64` と `_install/windows_x86_64/<構成>/boost` を削除してからビルドする必要がある
+    - ジェネレーターが Visual Studio から Ninja に変わるため
+    - Boost が libc++ 版に変わるため (古い MSVC STL 版が残っているとリンクに失敗する)
+  - Visual Studio は MSVC のヘッダ、Windows SDK、`rc.exe` / `mt.exe` / `llvm-lib.exe` のために引き続き必要
+  - ビルド生成物の `Release/` サブディレクトリが無くなる
+  - Windows 向けのアプリケーションを SDK と一緒にビルドする場合は clang-cl + libc++ + 静的 CRT に揃える必要がある
+  - 配布パッケージの利用者には影響しない (エクスポートしている C ABI は変わらない)
+  - @t-miya
+- [UPDATE] Sora C++ SDK を `2026.3.0-canary.13` に上げる
+  - libwebrtc を `m159.8154.0.0` に上げる
+  - libwebrtc で `PeerConnectionFactoryDependencies::worker_thread` が廃止されたため、worker thread への参照を network thread に置き換える
+  - Android のビルドで Chromium clang の compiler-rt builtins が不足するため、NDK の builtins をコピーする
   - BOOST_VERSION を `1.92.0` にアップデート
   - CMAKE_VERSION を `4.4.2` にアップデート
   - libwebrtc m150 で `stream_ids()` が削除されたため、 `streams()` を使うように修正する
   - PROTOBUF_VERSION を `25.9` に上げる
-  - @torikizi
+  - @torikizi @t-miya
 
 ### misc
 

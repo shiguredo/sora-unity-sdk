@@ -16,6 +16,7 @@ from buildbase import (
     cmake_path,
     cmd,
     cmdcap,
+    copyfile_if_different,
     download,
     enum_all_files,
     extract,
@@ -23,6 +24,7 @@ from buildbase import (
     get_clang_version,
     get_sora_info,
     get_webrtc_info,
+    get_windows_clang_cmake_args,
     install_android_ndk,
     install_cmake,
     install_file,
@@ -32,9 +34,11 @@ from buildbase import (
     install_protoc_gen_jsonif,
     install_sora_and_deps,
     install_webrtc,
+    install_windows_build_tools,
     mkdir_p,
     read_version_file,
     rm_rf,
+    WebrtcInfo,
 )
 
 logging.basicConfig(level=logging.DEBUG)
@@ -47,6 +51,38 @@ def read_version(version_path):
     """VERSION ファイルからバージョンを読み込む"""
     with open(version_path, "r") as f:
         return f.read().strip()
+
+
+def install_android_clang_builtins(webrtc_info: WebrtcInfo, install_dir: str) -> None:
+    """Chromium の clang に不足している Android 向け compiler-rt builtins を NDK から補う
+
+    Chromium の clang 24 は Android 向けの libclang_rt.builtins-*-android.a を同梱しなくなった。
+    このままでは Android 向けのリンク時に builtins が見つからず失敗するため、
+    NDK が持つ builtins を Chromium clang が探す lib/linux ディレクトリにコピーする。
+    """
+    ndk_dir = os.path.join(install_dir, "android-ndk")
+    ndk_clang_dir = os.path.join(
+        ndk_dir, "toolchains", "llvm", "prebuilt", "linux-x86_64"
+    )
+    ndk_clang_version = fix_clang_version(
+        ndk_clang_dir, get_clang_version(os.path.join(ndk_clang_dir, "bin", "clang++"))
+    )
+    ndk_lib_dir = os.path.join(
+        ndk_clang_dir, "lib", "clang", ndk_clang_version, "lib", "linux"
+    )
+
+    clang_version = fix_clang_version(
+        webrtc_info.clang_dir,
+        get_clang_version(os.path.join(webrtc_info.clang_dir, "bin", "clang++")),
+    )
+    clang_lib_dir = os.path.join(
+        webrtc_info.clang_dir, "lib", "clang", clang_version, "lib", "linux"
+    )
+    mkdir_p(clang_lib_dir)
+
+    builtins_pattern = os.path.join(ndk_lib_dir, "libclang_rt.builtins-*-android.a")
+    for src in sorted(glob.glob(builtins_pattern)):
+        copyfile_if_different(src, os.path.join(clang_lib_dir, os.path.basename(src)))
 
 
 def install_deps(
@@ -95,10 +131,14 @@ def install_deps(
 
         webrtc_info = get_webrtc_info(platform, local_webrtc_build_dir, install_dir, debug)
 
-        # Windows は MSVC を使うので不要
-        # Android は libc++ のために必要
+        # Windows は clang-cl と Ninja を利用するため、その準備をする
+        if platform == "windows_x86_64":
+            install_windows_build_tools(source_dir, install_dir, deps, "x86_64", get_build_arch())
+
+        # Windows は clang-cl と libc++、macOS / iOS / Android は libc++ のために
+        # libwebrtc と同じ LLVM が必要
         # webrtc-build をソースビルドしてる場合は既にローカルにあるので不要
-        if platform not in ("windows_x86_64", "macos_x86_64") and local_webrtc_build_dir is None:
+        if local_webrtc_build_dir is None:
             webrtc_version = read_version_file(webrtc_info.version_file)
 
             # LLVM
@@ -122,6 +162,10 @@ def install_deps(
                 "buildtools_commit": buildtools_commit,
             }
             install_llvm(**install_llvm_args)
+
+        # Android の場合、Chromium の clang に不足している builtins を NDK から補う
+        if platform == "android":
+            install_android_clang_builtins(webrtc_info, install_dir)
 
         # CMake
         install_cmake_args = {
@@ -205,15 +249,17 @@ def install_deps(
         install_protoc_gen_jsonif(**install_jsonif_args)
 
 
-def get_build_platform():
+def get_build_arch():
     arch = platform.machine()
     if arch in ("AMD64", "x86_64"):
-        arch = "x86_64"
+        return "x86_64"
     elif arch in ("aarch64", "arm64"):
-        arch = "arm64"
-    else:
-        raise Exception(f"Arch {arch} not supported")
+        return "arm64"
+    raise Exception(f"Arch {arch} not supported")
 
+
+def get_build_platform():
+    arch = get_build_arch()
     os = platform.system()
     if os == "Windows":
         if arch == "x86_64":
@@ -362,7 +408,10 @@ def _build(args):
             f"-DPROTOC_GEN_JSONIF_DIR={cmake_path(os.path.join(install_dir, 'protoc-gen-jsonif'))}"
         )
         if platform == "windows_x86_64":
-            pass
+            # libwebrtc と同じ clang-cl と Ninja を利用する
+            cmake_args.extend(get_windows_clang_cmake_args(webrtc_info, install_dir))
+            libcxx_include_dir = cmake_path(os.path.join(webrtc_info.libcxx_dir, "include"))
+            cmake_args.append(f"-DLIBCXX_INCLUDE_DIR={libcxx_include_dir}")
         elif platform in ("macos_x86_64", "macos_arm64"):
             sysroot = cmdcap(["xcrun", "--sdk", "macosx", "--show-sdk-path"])
             arch = "x86_64" if platform == "macos_x86_64" else "arm64"
@@ -468,8 +517,9 @@ def _build(args):
         BASE_DIR, "SoraUnitySdkExamples", "Assets", "Plugins", "SoraUnitySdk"
     )
     if platform in ("windows_x86_64",):
+        # Ninja はシングルコンフィグのため、ビルドディレクトリ直下に出力される
         install_file(
-            os.path.join(unity_build_dir, configuration, "SoraUnitySdk.dll"),
+            os.path.join(unity_build_dir, "SoraUnitySdk.dll"),
             os.path.join(plugins_dir, "windows", "x86_64", "SoraUnitySdk.dll"),
         )
     if platform in ("macos_x86_64",):

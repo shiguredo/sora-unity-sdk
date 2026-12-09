@@ -1,7 +1,7 @@
 # Sora C++ SDK の worker_thread 削除に追随する
 
 - Created: 2026-09-15
-- Completed: {YYYY-MM-DD}
+- Completed: 2026-12-09
 - Branch: feature/update-follow-worker-thread-removal
 - Polished: 2026-12-03
 
@@ -59,3 +59,39 @@ Sora Unity SDK は sora-cpp-sdk の `SoraClientContext` をプリビルドまた
   - Windows / macOS / Ubuntu 24.04 は SoraUnitySdkExamples で sendrecv 接続、音声送受信、`SetSpeakerVolume` / `SetMicrophoneVolume` を確認する
   - Android / iOS は実機で sendrecv 接続、音声送受信、`SetSpeakerVolume` / `SetMicrophoneVolume` を確認する
 - `CHANGES.md` の `## develop` に変更内容を追記していること
+
+## 解決方法
+
+- `DEPS` を `SORA_CPP_SDK_VERSION=2026.3.0-canary.13`、`WEBRTC_BUILD_VERSION=m159.8154.0.0` に更新した
+  - Windows ビルド用に `NINJA_VERSION` と `VSWHERE_VERSION` を追加した
+- `src/sora.cpp` / `src/sora.h` の worker thread 参照を network thread に置き換えた
+  - `dependencies.worker_thread` を `dependencies.network_thread` に変更した
+  - `SoraClientContext::worker_thread()` の呼び出しを `network_thread()` に変更した
+  - `Sora::CreateADM` の引数と `worker_env` / `worker_context` を network thread に合わせて変更した
+- Windows ビルドを clang-cl + libc++ + Ninja に変更した
+  - `run.py` で Windows でも LLVM を取得するようにした
+  - `buildbase.py` に `install_windows_build_tools` / `setup_visual_studio_env` / `get_windows_clang_cmake_args` を追加した
+  - `CMakeLists.txt` で libc++ のインクルードディレクトリと `/clang:-nostdinc++` を指定した
+  - Windows の DLL の出力先を `_build/<platform>/<config>/sora_unity_sdk` 直下に変更した
+  - 日本語 Windows では `cmd` の `set` 出力がコンソールのコードページになるため、`cmd /u` で UTF-16LE として取得するようにした
+- Android ビルドで Chromium clang に不足する compiler-rt builtins を NDK からコピーするようにした (`install_android_clang_builtins`)
+- `CHANGES.md` の `## develop` に変更内容を追記した
+
+検証:
+
+- GitHub Actions の全ターゲットが成功した (run 48249304204)
+- Windows 実機でビルドし、Unity サンプルから Sora に接続して音声送信を確認した
+  - 既定の録音デバイスが Webcam internal mic になっている場合に音声が送られない事象は、`audioRecordingDevice` で使用するデバイスを明示することで解決できる。SDK の録音経路の問題ではない
+  - `SetSpeakerVolume` / `SetMicrophoneVolume` は `not available` を返すことを確認した
+- macOS 実機で sendrecv 接続、音声送受信を確認した
+  - `SetSpeakerVolume` は音量変化を確認した
+  - `SetMicrophoneVolume` は成功ログ (`Succeeded to set microphone volume`) を確認した。聞こえ方の差は AGC により判別しにくい
+- Windows 11 / macOS 27.2.1 の実機動作確認済み
+  - Ubuntu 24.04 / Android / iOS の実機確認は未確認
+
+補足:
+
+- Windows のローカルビルドでは、PATH 上の `python3` が実体の Python を指している必要がある
+  - Microsoft Store の `python3` エイリアスは実行時に終了コード 9009 を返す
+- Windows の音量操作は WebRTC の Windows Core Audio ADM が未実装 (`SpeakerVolumeIsAvailable` / `MicrophoneVolumeIsAvailable` が常に false) のため、SDK からは `not available` となる
+  - 0093 の変更に起因するものではない
