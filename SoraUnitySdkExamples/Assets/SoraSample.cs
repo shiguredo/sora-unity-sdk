@@ -26,6 +26,12 @@ public class SoraSample : MonoBehaviour
         Disconnecting,
     }
     State state;
+
+    // 音量確認用 UI の状態
+    float speakerVolume = 1.0f;
+    float microphoneVolume = 1.0f;
+    Rect volumeWindowRect = new Rect(10, 10, 320, 120);
+
     public UnityEngine.UI.Button buttonStart;
     public UnityEngine.UI.Button buttonEnd;
     public UnityEngine.UI.Button buttonSend;
@@ -1338,6 +1344,45 @@ public class SoraSample : MonoBehaviour
             sora.SwitchCamera(Sora.CameraConfig.FromUnityCamera(capturedCamera, 16, videoWidth, videoHeight, videoFps));
             captureUnityCamera = true;
         }
+    }
+
+    void OnGUI()
+    {
+        // 接続中のみ、スピーカーとマイクの音量を変更できる UI を表示する
+        if (sora == null || state != State.Started)
+        {
+            return;
+        }
+
+        volumeWindowRect = GUI.Window(GetInstanceID(), volumeWindowRect, OnVolumeWindow, "Sora 音量");
+    }
+
+    void OnVolumeWindow(int id)
+    {
+        if (sora == null)
+        {
+            return;
+        }
+
+        GUILayout.Label($"スピーカー: {speakerVolume:F2}");
+        var newSpeakerVolume = GUILayout.HorizontalSlider(speakerVolume, 0.0f, 1.0f);
+        if (Mathf.Abs(newSpeakerVolume - speakerVolume) > 0.001f)
+        {
+            speakerVolume = newSpeakerVolume;
+            var result = sora.SetSpeakerVolume(speakerVolume);
+            Debug.LogFormat("SetSpeakerVolume({0:F2}) = {1}", speakerVolume, result);
+        }
+
+        GUILayout.Label($"マイク: {microphoneVolume:F2}");
+        var newMicrophoneVolume = GUILayout.HorizontalSlider(microphoneVolume, 0.0f, 1.0f);
+        if (Mathf.Abs(newMicrophoneVolume - microphoneVolume) > 0.001f)
+        {
+            microphoneVolume = newMicrophoneVolume;
+            var result = sora.SetMicrophoneVolume(microphoneVolume);
+            Debug.LogFormat("SetMicrophoneVolume({0:F2}) = {1}", microphoneVolume, result);
+        }
+
+        GUI.DragWindow(new Rect(0, 0, 10000, 20));
     }
 
     void OnApplicationQuit()
