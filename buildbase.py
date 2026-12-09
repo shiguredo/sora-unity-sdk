@@ -87,7 +87,7 @@ def cmdcap(args, **kwargs):
     # kwargs['capture_output'] = True
     kwargs["stdout"] = subprocess.PIPE
     kwargs["stderr"] = subprocess.PIPE
-    kwargs["encoding"] = "utf-8"
+    kwargs.setdefault("encoding", "utf-8")
     return cmd(args, **kwargs).stdout.strip()
 
 
@@ -715,17 +715,21 @@ def setup_visual_studio_env(install_dir: str, target_arch: str, host_arch: str):
         raise BuildbaseError("Visual Studio not found")
 
     vs_dev_cmd = os.path.join(vs_install_dir, "Common7", "Tools", "VsDevCmd.bat")
+    # cmd の set はコンソールのコードページで出力されるため、日本語 Windows では
+    # utf-8 でデコードできない。cmd /u で UTF-16LE 出力にしてからデコードする
     stdout = cmdcap(
         [
             "cmd",
+            "/u",
             "/c",
             vs_dev_cmd,
             f"-arch={get_vsdevcmd_arch(target_arch)}",
             f"-host_arch={get_vsdevcmd_arch(host_arch)}",
             "&&",
             "set",
-        ]
-    )
+        ],
+        encoding="utf-16-le",
+    ).lstrip("\ufeff")
     for m in re.finditer(r"^([^=]+)=(.+)$", stdout, re.MULTILINE):
         os.environ[m.group(1)] = m.group(2)
 
