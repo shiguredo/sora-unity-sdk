@@ -1,7 +1,7 @@
 # Sora C++ SDK の worker_thread 削除に追随する
 
 - Created: 2026-09-15
-- Completed: {YYYY-MM-DD}
+- Completed: 2026-12-09
 - Branch: feature/update-follow-worker-thread-removal
 - Polished: 2026-12-03
 
@@ -82,12 +82,16 @@ Sora Unity SDK は sora-cpp-sdk の `SoraClientContext` をプリビルドまた
 - GitHub Actions の全ターゲットが成功した (run 48249304204)
 - Windows 実機でビルドし、Unity サンプルから Sora に接続して音声送信を確認した
   - 既定の録音デバイスが Webcam internal mic になっている場合に音声が送られない事象は、`audioRecordingDevice` で使用するデバイスを明示することで解決できる。SDK の録音経路の問題ではない
+  - `SetSpeakerVolume` / `SetMicrophoneVolume` は `not available` を返すことを確認した
+- macOS 実機で sendrecv 接続、音声送受信を確認した
   - `SetSpeakerVolume` は音量変化を確認した
   - `SetMicrophoneVolume` は成功ログ (`Succeeded to set microphone volume`) を確認した。聞こえ方の差は AGC により判別しにくい
-- macOS 実機で sendrecv 接続、音声送受信を確認した
-- 未確認: macOS の `SetSpeakerVolume` / `SetMicrophoneVolume`、Ubuntu 24.04 / Android / iOS の実機確認
+- 今回は Windows / macOS の確認をもって完了とする
+  - Ubuntu 24.04 / Android / iOS の実機確認は今回の対象外
 
 補足:
 
 - Windows のローカルビルドでは、PATH 上の `python3` が実体の Python を指している必要がある
   - Microsoft Store の `python3` エイリアスは実行時に終了コード 9009 を返す
+- Windows の音量操作は WebRTC の Windows Core Audio ADM が未実装 (`SpeakerVolumeIsAvailable` / `MicrophoneVolumeIsAvailable` が常に false) のため、SDK からは `not available` となる
+  - 0093 の変更に起因するものではない
