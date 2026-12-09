@@ -26,6 +26,7 @@
 - [UPDATE] Sora C++ SDK を `2026.3.0-canary.13` に上げる
   - libwebrtc を `m159.8154.0.0` に上げる
   - libwebrtc で `PeerConnectionFactoryDependencies::worker_thread` が廃止されたため、worker thread への参照を network thread に置き換える
+  - Android のビルドで Chromium clang の compiler-rt builtins が不足するため、NDK の builtins をコピーする
   - BOOST_VERSION を `1.92.0` にアップデート
   - CMAKE_VERSION を `4.4.2` にアップデート
   - libwebrtc m150 で `stream_ids()` が削除されたため、 `streams()` を使うように修正する
