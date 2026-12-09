@@ -86,8 +86,8 @@ Sora Unity SDK は sora-cpp-sdk の `SoraClientContext` をプリビルドまた
 - macOS 実機で sendrecv 接続、音声送受信を確認した
   - `SetSpeakerVolume` は音量変化を確認した
   - `SetMicrophoneVolume` は成功ログ (`Succeeded to set microphone volume`) を確認した。聞こえ方の差は AGC により判別しにくい
-- 今回は Windows / macOS の確認をもって完了とする
-  - Ubuntu 24.04 / Android / iOS の実機確認は今回の対象外
+- Windows 11 / macOS 27.2.1 の実機動作確認済み
+  - Ubuntu 24.04 / Android / iOS の実機確認は未確認
 
 補足:
 
