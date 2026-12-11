@@ -1,10 +1,9 @@
 # libwebrtc を m160 に上げる
 
 - Created: 2026-12-08
-- Completed: {YYYY-MM-DD}
+- Completed: 2026-12-11
 - Branch: feature/update-libwebrtc-m160
 - Polished: 2026-12-08
-- Deps-Open: 0093
 
 ## 目的
 
@@ -47,7 +46,7 @@ webrtc-build が 2026-12-07 に [m160.8195.0.1](https://github.com/shiguredo-web
   - Android / iOS は `debug_severity` を `LS_INFO` にして、`log_timestamp` と `log_thread` を有効にする
   - `webrtc::InitializeLogging()` は `std::once_flag` などでプロセスあたり 1 回だけ呼び、2 回目以降の `UnityPluginLoad` では呼ばない
   - `FileRotatingLogSink` は Unity のプラグインロード / アンロードに合わせて追加・解除する必要があるため、`LoggingConfig::AddSink()` ではなく `LogMessage::AddLogToStream()` / `RemoveLogToStream()` を引き続き使う。sink を `LoggingConfig` に持たせてプロセス生存期間保持すると、プラグインアンロード後に sink のコードが残るおそれがあるため採らない
-- Apple の libc++abi は、m160 対応の sora-cpp-sdk が `Sora::sora` の PUBLIC リンクオプションに追加した `-lc++abi` が伝播するため、`CMakeLists.txt` の変更は不要と見込む。実際のビルドで確認する
+- Apple の libc++abi は、Unity の iOS ビルドで `OTHER_LDFLAGS` に `-lc++abi` を追加する必要があった。`SoraUnitySdkPostProcessor.cs` で追加する。`CMakeLists.txt` の変更は不要だった
 - m160 で削除・変更された API を `src/` が利用していないか確認し、ビルドエラーがあれば修正する
 - `CHANGES.md` の `## develop` に libwebrtc を m160.8195.0.1 に上げる旨と、ログ初期化を `InitializeLogging()` に移行したことを追記する
 
@@ -60,3 +59,37 @@ webrtc-build が 2026-12-07 に [m160.8195.0.1](https://github.com/shiguredo-web
 - macOS arm64 で H.265 の sendrecv が動作する
   - m160.8195.0.1 の Apple Video Toolbox H.265 エンコーダー修正の確認を兼ねる
 - `CHANGES.md` の `## develop` に libwebrtc の更新とログ初期化の移行が追記されている
+
+## 解決方法
+
+- `DEPS` の `SORA_CPP_SDK_VERSION` を `2026.3.0-canary.14` に、`WEBRTC_BUILD_VERSION` を `m160.8195.0.1` に更新した
+- `src/unity_context.cpp` のログ初期化を `webrtc::InitializeLogging(webrtc::LoggingConfig)` に移行した
+  - `InitializeWebRtcLogging()` を追加し、`std::once_flag` と `std::call_once` でプロセスあたり 1 回だけ実行する
+  - デスクトップ (Windows / macOS / Ubuntu) は `debug_severity` を `LS_NONE`、モバイル (Android / iOS) は `LS_INFO` にし、`log_timestamp` と `log_thread` を有効にした
+  - `UnityContext::Shutdown` に `log_sink_` の null ガードを追加した
+  - 削除された `LogToDebug()` / `LogTimestamps()` / `LogThreads()` を削除した
+- `src/unity_context.h` に `InitializeWebRtcLogging()` を宣言した
+- `src/android_helper/jni_onload.cc` の `JNI_OnLoad` の先頭で `InitializeWebRtcLogging()` を呼び、最初のログより前に初期化するようにした
+- `SoraUnitySdkPostProcessor.cs` の `OTHER_LDFLAGS` に `-lc++abi` を追加し、iOS の Unity ビルドで libc++abi をリンクするようにした
+- `CHANGES.md` の `## develop` に次の内容を追記した
+  - Sora C++ SDK を `2026.3.0-canary.14` に更新した
+  - libwebrtc を `m160.8195.0.1` に更新した
+  - Apple Video Toolbox の H.265 エンコーダーの修正を取り込んだ
+  - ログ初期化を `webrtc::InitializeLogging()` に移行し、`LogToDebug()` / `LogTimestamps()` / `LogThreads()` を削除した
+  - Android の `JNI_OnLoad` の先頭でログを初期化するようにした
+  - iOS の Unity ビルドで `-lc++abi` をリンクするようにした
+
+### 確認結果
+
+- macOS arm64: `Log initialized` を確認し、H.265 の sendrecv が動作した
+- iOS: 実機で接続・送受信・切断を確認し、`-lc++abi` のリンクに成功した
+- Windows: `multi_sendrecv` で接続・送受信・切断を確認した
+- Android: 実機で接続・送受信・切断を確認した
+- Ubuntu 24.04: `webrtc_logs_*` に `[000:000][tid] (unity_context.cpp:176): Log initialized`、`Sora::Connect`、`Sora object destroy` を確認した。`OnDisconnect` の `CLOSE_FAILED` / `wscode=1000` は正常終了
+- GitHub Actions の全 6 ターゲット (windows_x86_64 / macos_arm64 / ios / ubuntu-22.04_x86_64 / ubuntu-24.04_x86_64 / android) が成功した
+
+### 残課題
+
+- `run.py` の iOS ビルド修正 (`CMAKE_OSX_SYSROOT` / `CMAKE_OSX_ARCHITECTURES`) は別 issue で扱う
+- `buildbase.py` の Windows 向け修正は別 issue で扱う
+- ログ sink の UAF は `0098` で扱う
