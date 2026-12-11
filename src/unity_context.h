@@ -18,6 +18,10 @@
 
 namespace sora_unity_sdk {
 
+// WebRTC のログ設定をプロセスあたり 1 回だけ初期化する。
+// UnityPluginLoad より前にログを出すプラットフォームでは、最初のログより前に呼ぶ。
+void InitializeWebRtcLogging();
+
 class UnityContext {
   std::mutex mutex_;
   std::unique_ptr<webrtc::FileRotatingLogSink> log_sink_;
