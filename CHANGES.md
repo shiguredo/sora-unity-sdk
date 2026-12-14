@@ -23,8 +23,12 @@
   - Windows 向けのアプリケーションを SDK と一緒にビルドする場合は clang-cl + libc++ + 静的 CRT に揃える必要がある
   - 配布パッケージの利用者には影響しない (エクスポートしている C ABI は変わらない)
   - @t-miya
-- [UPDATE] Sora C++ SDK を `2026.3.0-canary.13` に上げる
-  - libwebrtc を `m159.8154.0.0` に上げる
+- [UPDATE] Sora C++ SDK を `2026.3.0-canary.14` に上げる
+  - libwebrtc を `m160.8195.0.1` に上げる
+  - Apple Video Toolbox の H.265 エンコーダーがエンコード結果バッファを所有しない問題を修正する
+  - libwebrtc m160 で `webrtc::LogMessage` の `LogToDebug()` / `LogTimestamps()` / `LogThreads()` が削除されたため、ログ初期化を `webrtc::InitializeLogging()` に移行する
+  - Android では `JNI_OnLoad` の先頭で、最初のログより前にログ設定を初期化する
+  - iOS の Unity ビルドでシステムの libc++abi をリンクする
   - libwebrtc で `PeerConnectionFactoryDependencies::worker_thread` が廃止されたため、worker thread への参照を network thread に置き換える
   - Android のビルドで Chromium clang の compiler-rt builtins が不足するため、NDK の builtins をコピーする
   - BOOST_VERSION を `1.92.0` にアップデート

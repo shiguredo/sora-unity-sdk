@@ -25,6 +25,9 @@ public class SoraUnitySdkPostProcessor
 #endif
 
         proj.AddBuildProperty(guid, "OTHER_LDFLAGS", "-ObjC");
+        // iOS 向け libwebrtc のアーカイブには libc++abi が含まれないため、
+        // Unity が行う最終リンクでシステムの libc++abi をリンクする。
+        proj.AddBuildProperty(guid, "OTHER_LDFLAGS", "-lc++abi");
         proj.SetBuildProperty(guid, "ENABLE_BITCODE", "NO");
         proj.AddFrameworkToProject(guid, "VideoToolbox.framework", false);
         proj.AddFrameworkToProject(guid, "GLKit.framework", false);

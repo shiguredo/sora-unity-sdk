@@ -1,6 +1,51 @@
 #include "unity_context.h"
 
+#if defined(SORA_UNITY_SDK_ANDROID)
+#include <android/log.h>
+#endif
+
+#include <cstdio>
+#include <mutex>
+#include <utility>
+
+// webrtc
+#include "rtc_base/logging.h"
+
 namespace sora_unity_sdk {
+
+// JNI_OnLoad と Init の両方から呼ばれるため、std::call_once で
+// InitializeLogging() を 1 回だけ実行する。
+void InitializeWebRtcLogging() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    webrtc::LoggingConfig config;
+#if defined(SORA_UNITY_SDK_WINDOWS) || defined(SORA_UNITY_SDK_MACOS) || \
+    defined(SORA_UNITY_SDK_UBUNTU)
+    // デスクトップはファイル出力のみを利用するため、デバッグ出力を無効にする。
+    config.set_debug_severity(webrtc::LS_NONE);
+#elif defined(SORA_UNITY_SDK_ANDROID) || defined(SORA_UNITY_SDK_IOS)
+    // モバイルは各プラットフォームのログ出力を利用する。
+    config.set_debug_severity(webrtc::LS_INFO);
+#endif
+    config.set_log_timestamp(true);
+    config.set_log_thread(true);
+
+    if (!webrtc::InitializeLogging(std::move(config))) {
+      // 既に初期化済みの場合は設定を反映できない。
+      // 既存の設定によっては RTC_LOG が出力されないため、直接出力する。
+#if defined(SORA_UNITY_SDK_ANDROID)
+      // Android は stderr が logcat に出ないため、直接 logcat に出力する。
+      __android_log_print(ANDROID_LOG_WARN, "SoraUnitySdk",
+                          "WebRTC logging is already initialized; "
+                          "logging settings were not applied");
+#else
+      std::fprintf(stderr,
+                   "WebRTC logging is already initialized; "
+                   "logging settings were not applied\n");
+#endif
+    }
+  });
+}
 
 void UnityContext::OnGraphicsDeviceEventStatic(
     UnityGfxDeviceEventType eventType) {
@@ -105,12 +150,11 @@ bool UnityContext::IsInitialized() {
 void UnityContext::Init(IUnityInterfaces* ifs) {
   std::lock_guard<std::mutex> guard(mutex_);
 
+  InitializeWebRtcLogging();
+
 #if defined(SORA_UNITY_SDK_WINDOWS) || defined(SORA_UNITY_SDK_MACOS) || \
     defined(SORA_UNITY_SDK_UBUNTU)
   const size_t kDefaultMaxLogFileSize = 10 * 1024 * 1024;
-  webrtc::LogMessage::LogToDebug((webrtc::LoggingSeverity)webrtc::LS_NONE);
-  webrtc::LogMessage::LogTimestamps();
-  webrtc::LogMessage::LogThreads();
 
   log_sink_.reset(new webrtc::FileRotatingLogSink("./", "webrtc_logs",
                                                   kDefaultMaxLogFileSize, 10));
@@ -121,15 +165,15 @@ void UnityContext::Init(IUnityInterfaces* ifs) {
   }
   log_sink_->DisableBuffering();
 
+  // AddLogToStream() / RemoveLogToStream() はどちらも deprecated だが、
+  // LoggingConfig::AddSink() で追加した sink は削除できず、
+  // 削除可能な sink を追加する代替 API も無いため、この API を利用する。
+  // m160 の RemoveLogToStream() は legacy streams_ から sink を解除する。
+  // deprecation メッセージは AddSink() で追加した sink の削除を指す。
+  // libwebrtc 更新時はこの挙動が維持されるか確認する。
   webrtc::LogMessage::AddLogToStream(log_sink_.get(), webrtc::LS_INFO);
 
   RTC_LOG(LS_INFO) << "Log initialized";
-#endif
-
-#if defined(SORA_UNITY_SDK_ANDROID) || defined(SORA_UNITY_SDK_IOS)
-  webrtc::LogMessage::LogToDebug((webrtc::LoggingSeverity)webrtc::LS_INFO);
-  webrtc::LogMessage::LogTimestamps();
-  webrtc::LogMessage::LogThreads();
 #endif
 
   ifs_ = ifs;
@@ -143,8 +187,13 @@ void UnityContext::Shutdown() {
 
   RTC_LOG(LS_INFO) << "Log uninitialized";
 
-  webrtc::LogMessage::RemoveLogToStream(log_sink_.get());
-  log_sink_.reset();
+  // デスクトップで AddLogToStream() が追加した sink を解除する。
+  // モバイルでは sink を追加せず、デスクトップでも Init() の sink 初期化に
+  // 失敗した場合は log_sink_ が null のまま。
+  if (log_sink_ != nullptr) {
+    webrtc::LogMessage::RemoveLogToStream(log_sink_.get());
+    log_sink_.reset();
+  }
 }
 
 IUnityInterfaces* UnityContext::GetInterfaces() {
